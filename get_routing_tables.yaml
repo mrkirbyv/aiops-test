@@ -1,0 +1,48 @@
+---
+- name: Show routing table on Cisco IOS-XE devices
+  hosts: cisco
+  gather_facts: no
+
+  vars_prompt:
+    - name: device_list
+      prompt: "Enter device IPs or hostnames (comma-separated)"
+      private: no
+
+    - name: ansible_user
+      prompt: "SSH username"
+      private: no
+
+    - name: ansible_password
+      prompt: "SSH password"
+      private: yes
+
+    - name: ansible_become_password
+      prompt: "Enable password"
+      private: yes
+
+  vars:
+    ansible_connection: network_cli
+    ansible_network_os: cisco.ios.ios
+    ansible_become: no
+    ansible_become_method: enable
+
+  pre_tasks:
+    - name: Add devices to inventory dynamically
+      add_host:
+        name: "{{ item }}"
+        groups: cisco
+      loop: "{{ device_list.split(',') | map('trim') | list }}"
+
+  tasks:
+    - name: Show IP routing table
+      cisco.ios.ios_command:
+        commands:
+          - show ip route
+      register: route_output
+
+    - name: Display routing table
+      debug:
+        msg: |
+          ===== {{ inventory_hostname }} =====
+          {{ route_output.stdout[0] }}
+
